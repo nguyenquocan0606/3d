@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/phien_admin.dart';
+import '../auth/phien_hop_ten.dart';
 import '../config/app_settings.dart';
 
 /// Lỗi nghiệp vụ trả về từ API — `message` luôn là tiếng Việt nên hiển thị thẳng được.
@@ -129,8 +130,15 @@ final dioProvider = Provider<Dio>((ref) {
   dio.interceptors.add(
     InterceptorsWrapper(
       onRequest: (options, handler) {
-        final phien = ref.read(phienAdminProvider);
-        if (phien != null) options.headers['Cookie'] = '$tenCookiePhien=${phien.token}';
+        // Cổng Hộp tên dùng cookie riêng (`phien_hop_ten`) — gửi cả hai, server route nào đọc cookie nấy.
+        if (options.headers['Cookie'] == null) {
+          final cookie = <String>[];
+          final phien = ref.read(phienAdminProvider);
+          if (phien != null) cookie.add('$tenCookiePhien=${phien.token}');
+          final hopTen = options.extra['boQuaCookieHopTen'] == true ? null : ref.read(phienHopTenProvider);
+          if (hopTen != null) cookie.add('$tenCookieHopTen=${hopTen.token}');
+          if (cookie.isNotEmpty) options.headers['Cookie'] = cookie.join('; ');
+        }
         handler.next(options);
       },
     ),

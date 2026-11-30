@@ -154,6 +154,27 @@ const quickActionGroups = <QuickActionGroup>[
       route: Routes.orderCheck,
     ),
     QuickAction(
+      icon: Icons.videocam_rounded,
+      title: 'Đóng hàng (quay video)',
+      subtitle: 'Quét label → quay video, tick tem hộp → gửi về server',
+      color: Color(0xFFEC4899),
+      route: Routes.dongHang,
+    ),
+    QuickAction(
+      icon: Icons.all_inbox_rounded,
+      title: 'Hộp tên · Đơn / Phân việc / FF',
+      subtitle: 'Quản lý đơn hộp, giao việc in, fulfillment, in tem hộp',
+      color: Color(0xFFEC4899),
+      route: Routes.hopTen,
+    ),
+    QuickAction(
+      icon: Icons.inventory_2_rounded,
+      title: 'Chuẩn bị đơn FF',
+      subtitle: 'Quét mã đơn xem hàng, quét tem SP → Sẵn sàng',
+      color: AppColors.info,
+      route: Routes.chuanBiDonFul,
+    ),
+    QuickAction(
       icon: Icons.grid_view_rounded,
       title: 'Mâm in PEI',
       subtitle: 'Gom miếng in vào mâm, gắn mâm lên máy',

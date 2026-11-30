@@ -10,6 +10,8 @@ import 'features/bulk/create_bulk_order_screen.dart';
 import 'features/dashboard/dashboard_screen.dart';
 import 'features/eshop/eshop_order_detail_screen.dart';
 import 'features/facebook/khach_facebook_screen.dart';
+import 'features/fulfillment/chuan_bi_don_screen.dart';
+import 'features/hop_ten/hop_ten_screen.dart';
 import 'features/facebook/nhat_ky_facebook_screen.dart';
 import 'features/facebook/nhom_facebook_screen.dart';
 import 'features/inventory/inventory_screen.dart';
@@ -95,6 +97,10 @@ final appRouter = GoRouter(
 
     // ── Màn phụ (mở từ menu Tất cả hoặc từ luồng quét) ──
     GoRoute(
+      path: Routes.hopTen,
+      builder: (context, state) => HopTenScreen(tabDau: state.uri.queryParameters['tab']),
+    ),
+    GoRoute(
       path: Routes.production,
       builder: (context, state) => const ProductionScreen(),
     ),
@@ -145,6 +151,10 @@ final appRouter = GoRouter(
     GoRoute(
       path: Routes.orderCheck,
       builder: (context, state) => const OrderCheckScreen(),
+    ),
+    GoRoute(
+      path: Routes.chuanBiDonFul,
+      builder: (context, state) => const ChuanBiDonScreen(),
     ),
     GoRoute(
       path: Routes.bulkOrders,

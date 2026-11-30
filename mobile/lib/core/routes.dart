@@ -28,6 +28,12 @@ class Routes {
   static const bulkOrders = '/bulk-orders';
   static const createBulkOrder = '/create-bulk-order';
   static const orderCheck = '/order-check';
+
+  /// Chuẩn bị đơn FF (fulfillment hộp tên): quét mã đơn / tem sản phẩm (cần đăng nhập admin).
+  static const chuanBiDonFul = '/chuan-bi-don-ff';
+  /// Hộp tên (customboxname): đơn, phân việc in, fulfillment, đóng hàng quay video. `?tab=dongHang`…
+  static const hopTen = '/hop-ten';
+  static const dongHang = '/hop-ten?tab=dongHang';
   static const settings = '/settings';
 
   /// Phiếu báo giá gửi khách (cần đăng nhập admin).

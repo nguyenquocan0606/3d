@@ -296,13 +296,18 @@ void _veBarcode(Canvas canvas, String data, Rect rect) {
 /// Vẽ tem rồi đóng gói thành **bitmap 1-bit base64** đúng định dạng
 /// `POST /api/print-jobs/custom` chờ: 320×240, 40 byte/dòng, MSB trước,
 /// **bit 0 = chấm đen** (máy in đốt nhiệt), bit 1 = để trắng.
-Future<String> renderCustomLabelBase64(CustomLabelSpec spec) async {
+Future<String> renderCustomLabelBase64(CustomLabelSpec spec) =>
+    veTemBase64((canvas) => paintCustomLabel(canvas, spec));
+
+/// Vẽ một tem 320×240 bằng [ve] rồi đóng gói thành bitmap 1-bit base64 (cùng định dạng
+/// [renderCustomLabelBase64]) — dùng chung cho tem hộp tên.
+Future<String> veTemBase64(void Function(Canvas canvas) ve) async {
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(
     recorder,
     const Rect.fromLTWH(0, 0, kLabelWidth * 1.0, kLabelHeight * 1.0),
   );
-  paintCustomLabel(canvas, spec);
+  ve(canvas);
 
   final picture = recorder.endRecording();
   final image = await picture.toImage(kLabelWidth, kLabelHeight);
