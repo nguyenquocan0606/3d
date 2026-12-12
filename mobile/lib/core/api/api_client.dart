@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/phien_admin.dart';
+import '../auth/phien_hop_ten.dart';
 import '../config/app_settings.dart';
 
 /// Lỗi nghiệp vụ trả về từ API — `message` luôn là tiếng Việt nên hiển thị thẳng được.
@@ -129,8 +130,15 @@ final dioProvider = Provider<Dio>((ref) {
   dio.interceptors.add(
     InterceptorsWrapper(
       onRequest: (options, handler) {
-        final phien = ref.read(phienAdminProvider);
-        if (phien != null) options.headers['Cookie'] = '$tenCookiePhien=${phien.token}';
+        // Cổng Hộp tên dùng cookie riêng (`phien_hop_ten`) — gửi cả hai, server route nào đọc cookie nấy.
+        if (options.headers['Cookie'] == null) {
+          final cookie = <String>[];
+          final phien = ref.read(phienAdminProvider);
+          if (phien != null) cookie.add('$tenCookiePhien=${phien.token}');
+          final hopTen = options.extra['boQuaCookieHopTen'] == true ? null : ref.read(phienHopTenProvider);
+          if (hopTen != null) cookie.add('$tenCookieHopTen=${hopTen.token}');
+          if (cookie.isNotEmpty) options.headers['Cookie'] = cookie.join('; ');
+        }
         handler.next(options);
       },
     ),
@@ -140,3 +148,16 @@ final dioProvider = Provider<Dio>((ref) {
 });
 
 final apiClientProvider = Provider<ApiClient>((ref) => ApiClient(ref.watch(dioProvider)));
+
+/// Header xác thực cho request không đi qua Dio — chủ yếu `Image.network` (camera, ảnh preview).
+///
+/// Qua domain internet, middleware chặn mọi `/api/*` không có `X-API-Key` hoặc cookie `phien_3d`
+/// (trả 401). Web chạy được vì trình duyệt tự gửi cookie; `Image.network` thì không, nên phải gắn tay.
+final authHeadersProvider = Provider<Map<String, String>>((ref) {
+  final apiKey = ref.watch(appSettingsProvider).apiKey;
+  final phien = ref.watch(phienAdminProvider);
+  return {
+    if (apiKey.isNotEmpty) 'X-API-Key': apiKey,
+    if (phien != null) 'Cookie': '$tenCookiePhien=${phien.token}',
+  };
+});

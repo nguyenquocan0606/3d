@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/api/api_client.dart';
 import '../../core/config/app_settings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common.dart';
@@ -57,6 +58,7 @@ class _TuongCameraScreenState extends ConsumerState<TuongCameraScreen> {
   @override
   Widget build(BuildContext context) {
     final baseUrl = ref.watch(appSettingsProvider).baseUrl;
+    final headers = ref.watch(authHeadersProvider);
     final tatCa = ref.watch(printersProvider).valueOrNull ?? const <Printer>[];
     // Chỉ máy đã khai IP + Access Code mới có camera.
     final coCam = tatCa.where((p) => (p.lanIp?.isNotEmpty ?? false) && p.cloudPrinterId != null).toList();
@@ -115,6 +117,7 @@ class _TuongCameraScreenState extends ConsumerState<TuongCameraScreen> {
                           url: '${baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl}'
                               '/api/printers/camera?may=${Uri.encodeComponent(p.cloudPrinterId!)}&anh=1&t=$_nhip',
                           phongTo: _phongTo != null,
+                          headers: headers,
                           onDoiCo: () => setState(
                             () => _phongTo = _phongTo == null ? p.cloudPrinterId : null,
                           ),
@@ -140,12 +143,14 @@ class _OCam extends StatelessWidget {
     required this.url,
     required this.phongTo,
     required this.onDoiCo,
+    required this.headers,
   });
 
   final String ten;
   final String url;
   final bool phongTo;
   final VoidCallback onDoiCo;
+  final Map<String, String> headers;
 
   @override
   Widget build(BuildContext context) {
@@ -182,6 +187,7 @@ class _OCam extends StatelessWidget {
             ),
             Image.network(
               url,
+              headers: headers,
               // Giữ hình cũ trong lúc tải hình mới, nếu không thì cứ 2 giây lại nháy đen một cái.
               gaplessPlayback: true,
               fit: BoxFit.cover,
