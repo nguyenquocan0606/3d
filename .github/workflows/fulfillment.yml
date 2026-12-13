@@ -1,0 +1,76 @@
+name: Fulfillment CI
+
+# Build app Fulfillment (thư mục fulfillment_app/) — app PDA của Custom Box.
+# App dùng lại code của mobile/ (path dependency) nên đổi mobile/ cũng build lại.
+#
+# IPA build ở đây KHÔNG nhúng mã thiết bị (HOP_TEN_APP_TOKEN): repo public, artifact ai đăng nhập GitHub cũng
+# tải được. Cài xong vào Cài đặt của app nhập mã một lần. APK cho máy PDA build trên máy chủ (kèm mã).
+
+on:
+  push:
+    branches: [main, master, 'app/**']
+    paths: ['fulfillment_app/**', 'mobile/**', '.github/workflows/fulfillment.yml']
+  workflow_dispatch:
+
+env:
+  APP_DIR: fulfillment_app
+  FLUTTER_CHANNEL: stable
+
+jobs:
+  ios:
+    name: Build iOS IPA (Fulfillment)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Sinh thư mục ios/ + vá cấu hình
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          if [ ! -d ios ]; then
+            flutter create --platforms=ios --project-name manage3d_fulfillment --org click.quocan .
+          fi
+          python3 tool/patch_platforms.py
+          # Tên dưới icon trên iPhone.
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Fulfillment" ios/Runner/Info.plist
+
+      - name: Tải dependencies
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter pub get
+
+      - name: flutter analyze
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter analyze --no-fatal-infos
+
+      - name: CocoaPods
+        working-directory: ${{ env.APP_DIR }}/ios
+        run: pod install --repo-update
+
+      - name: Vá lại sau pod install (Podfile vừa được sinh)
+        working-directory: ${{ env.APP_DIR }}
+        run: python3 tool/patch_platforms.py
+
+      - name: Build không ký
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter build ios --release --no-codesign
+
+      - name: Đóng gói IPA không ký
+        working-directory: ${{ env.APP_DIR }}
+        # Cài bằng Sideloadly / AltStore (tự ký bằng Apple ID).
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa
+          zip -qry fulfillment-unsigned.ipa Payload
+          rm -rf Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fulfillment-ipa
+          path: ${{ env.APP_DIR }}/build/ipa/*.ipa
+          if-no-files-found: error
+          retention-days: 14

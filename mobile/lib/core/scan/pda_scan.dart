@@ -36,6 +36,18 @@ _PdaScanScopeState? _activeScope() {
   return null;
 }
 
+/// Giao một mã đến từ nguồn khác bàn phím — VD broadcast intent của đầu đọc PDA (app Fulfillment nghe
+/// `ACTION_DECODE_DATA`…). Đi đúng đường của mã gõ phím: cập nhật ô thử máy quét rồi giao cho scope đang mở.
+void guiMaPdaTuNgoai(String code) {
+  final ma = code.trim();
+  if (ma.isEmpty) return;
+  pdaScanProbe.value = PdaScanProbe(pending: '', lastCode: ma, lastAt: DateTime.now());
+  _activeScope()?.receive(ma);
+}
+
+/// Có màn nào đang nhận mã quét không — app Fulfillment dùng để quyết định có tự mở màn tra mã hay không.
+bool get coManNhanMaPda => _activeScope() != null;
+
 /// Ảnh chụp trạng thái bộ bắt phím, chỉ phục vụ ô "thử máy quét" ở màn Cài đặt.
 ///
 /// Lỗi hay gặp nhất khi lắp PDA mới là quên bật hậu tố Enter: ký tự vẫn về app

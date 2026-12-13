@@ -6,9 +6,18 @@ import '../../core/config/app_settings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common.dart';
 
-/// Ô đăng nhập admin — báo giá giữ thông tin khách nên API đòi đúng tài khoản admin của bản web.
+/// Ô đăng nhập admin — báo giá, chuẩn bị đơn fulfillment… giữ thông tin khách nên API đòi đúng tài
+/// khoản admin của bản web.
 class DangNhapAdminCard extends ConsumerStatefulWidget {
-  const DangNhapAdminCard({super.key});
+  const DangNhapAdminCard({
+    super.key,
+    this.tieuDe = 'Đăng nhập admin để dùng báo giá',
+    this.moTa = 'Phiếu báo giá có thông tin khách nên chỉ tài khoản admin của bản web mới xem và soạn được. '
+        'Đăng nhập một lần, máy nhớ 30 ngày.',
+  });
+
+  final String tieuDe;
+  final String moTa;
 
   @override
   ConsumerState<DangNhapAdminCard> createState() => _DangNhapAdminCardState();
@@ -56,17 +65,16 @@ class _DangNhapAdminCardState extends ConsumerState<DangNhapAdminCard> {
       children: [
         const Icon(Icons.lock_person_rounded, size: 48, color: AppColors.indigoLight),
         const SizedBox(height: 14),
-        const Text(
-          'Đăng nhập admin để dùng báo giá',
+        Text(
+          widget.tieuDe,
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 6),
-        const Text(
-          'Phiếu báo giá có thông tin khách nên chỉ tài khoản admin của bản web mới xem và soạn được. '
-          'Đăng nhập một lần, máy nhớ 30 ngày.',
+        Text(
+          widget.moTa,
           textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.muted, height: 1.4),
+          style: const TextStyle(color: AppColors.muted, height: 1.4),
         ),
         const SizedBox(height: 22),
         SectionCard(

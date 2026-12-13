@@ -9,6 +9,7 @@ import 'core/config/app_settings.dart';
 import 'core/notify/push_service.dart';
 import 'core/routes.dart';
 import 'core/scale/scale_service.dart';
+import 'core/scan/hang_cho_quet_xu_ly.dart';
 import 'core/scan/pda_scan.dart';
 import 'data/sync/sync_notify_listener.dart';
 import 'data/sync/sync_service.dart';
@@ -22,6 +23,9 @@ Future<void> main() async {
   await initializeDateFormatting('vi_VN');
 
   final prefs = await SharedPreferences.getInstance();
+
+  // Hàng chờ quét: đăng ký cách gửi từng loại việc (chuẩn bị đơn, in label, quét tem, đóng hàng).
+  dangKyXuLyHangCho();
 
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
