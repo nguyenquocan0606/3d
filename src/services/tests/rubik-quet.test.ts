@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import { type Mat, MAT, apCongThuc, khoiMoi, luoiMat, oTai } from '@/components/Rubik/cube';
+import { type RGB, ganMauTheoTam, kiemTra, suaHuongUD, tuLuoi, xoayLuoi } from '@/components/Rubik/quet';
+
+const BUOC = ['R', "R'", 'R2', 'U', "U'", 'U2', 'F', "F'", 'L', 'D', "D'", 'B', "B'", 'B2'];
+const xao = (n: number) => Array.from({ length: n }, () => BUOC[Math.floor(Math.random() * BUOC.length)]).join(' ');
+const luoiCua = (s: ReturnType<typeof khoiMoi>) => Object.fromEntries(MAT.map((m) => [m, luoiMat(s, m)])) as Record<Mat, Mat[][]>;
+
+describe('quét rubik', () => {
+  it('lưới ↔ thế khối khứ hồi', () => {
+    const s = apCongThuc(khoiMoi(), xao(25));
+    const s2 = tuLuoi(luoiCua(s));
+    for (const o of s) expect(oTai(s2, o.p, o.n)!.c).toBe(o.c);
+  });
+
+  it('thế xáo hợp lệ, kể cả có xoay cả khối', () => {
+    for (let i = 0; i < 200; i++) expect(kiemTra(apCongThuc(khoiMoi(), `${xao(30)} ${i % 2 ? 'x y' : ''}`))).toBeNull();
+  });
+
+  it('bắt góc xoắn, cạnh lật, đổi chỗ', () => {
+    const s = apCongThuc(khoiMoi(), xao(20));
+    // xoắn góc UFR
+    const goc = s.filter((o) => o.p[0] === 1 && o.p[1] === 1 && o.p[2] === 1);
+    const mau = goc.map((o) => o.c);
+    const xoan = s.map((o) => (goc.includes(o) ? { ...o, c: mau[(goc.indexOf(o) + 1) % 3] } : o));
+    expect(kiemTra(xoan)).toMatch(/xoắn/);
+    // lật cạnh UF
+    const canh = s.filter((o) => o.p[0] === 0 && o.p[1] === 1 && o.p[2] === 1);
+    const lat = s.map((o) => (canh.includes(o) ? { ...o, c: canh[1 - canh.indexOf(o)].c } : o));
+    expect(kiemTra(lat)).toMatch(/lật/);
+    // đổi 2 cạnh UF, UB (giữ hướng)
+    const ub = s.filter((o) => o.p[0] === 0 && o.p[1] === 1 && o.p[2] === -1);
+    const doi = s.map((o) => {
+      if (canh.includes(o)) return { ...o, c: ub.find((q) => q.n[1] === o.n[1])!.c };
+      if (ub.includes(o)) return { ...o, c: canh.find((q) => q.n[1] === o.n[1])!.c };
+      return o;
+    });
+    expect(kiemTra(doi)).toMatch(/đổi chỗ/);
+  });
+
+  it('tự sửa mặt U/D chụp lệch hướng', () => {
+    const s = apCongThuc(khoiMoi(), xao(25));
+    const l = luoiCua(s);
+    const lech = { ...l, U: xoayLuoi(l.U, 1), D: xoayLuoi(l.D, 3) };
+    const kq = suaHuongUD(lech);
+    expect(kq.loi).toBeNull();
+    expect(kq.daSua).toBe(true);
+    expect(kiemTra(tuLuoi(kq.luoi))).toBeNull();
+  });
+
+  it('gán màu theo tâm tách được cam/đỏ lệch', () => {
+    const that: Record<Mat, RGB> = { U: [200, 190, 60], D: [200, 205, 210], F: [50, 150, 90], B: [40, 80, 170], R: [230, 95, 45], L: [190, 45, 50] };
+    const s = apCongThuc(khoiMoi(), xao(25));
+    const l = luoiCua(s);
+    const raw = Object.fromEntries(
+      MAT.map((m) => [m, l[m].map((h) => h.map((c) => that[c].map((v) => v + Math.round(Math.random() * 16 - 8)) as RGB))]),
+    ) as Record<Mat, RGB[][]>;
+    expect(ganMauTheoTam(raw)).toEqual(l);
+  });
+});
+
+describe('nhận diện từ ảnh chụp', () => {
+  it('OLL/PLL/F2L từ 3 mặt U F R', async () => {
+    const { CASE, ngauNhien, timOLLMotPhan, timPLL, timF2LTheoO } = await import('@/components/Rubik/nhan-dien');
+    const { VI_TRI_TANG_TREN, khoa } = await import('@/components/Rubik/cube');
+    const { oTuLuoi, doiVeXanhTruoc } = await import('@/components/Rubik/quet');
+    const thay = (x: ReturnType<typeof khoiMoi>, mat: Mat[]) => mat.flatMap((m) => oTuLuoi(m, luoiMat(x, m)));
+    for (let i = 0; i < 40; i++) {
+      const o = ngauNhien('oll');
+      const ds = thay(o.x, ['U', 'F', 'R']);
+      const m = new Map(ds.map((q) => [khoa(q), q.c]));
+      const vang = VI_TRI_TANG_TREN.map((v) => (m.has(khoa(v)) ? m.get(khoa(v)) === 'U' : null));
+      const kq = timOLLMotPhan(vang);
+      expect(kq[0].lech).toBe(0);
+      expect(kq.filter((k) => k.lech === 0).map((k) => k.kq.c.alg)).toContain(o.c.alg);
+
+      const p = ngauNhien('pll');
+      const mp = new Map(thay(p.x, ['F', 'R']).map((q) => [khoa(q), q.c]));
+      const vien = VI_TRI_TANG_TREN.slice(9).map((v) => mp.get(khoa(v)) ?? null);
+      expect(timPLL(vien).map((k) => k.c.id)).toContain(p.c.id);
+
+      const f = ngauNhien('f2l');
+      // Cầm lệch: mặt cam ra trước → đổi màu lại.
+      const kq2 = timF2LTheoO(doiVeXanhTruoc(thay(f.x, ['U', 'F', 'R', 'B', 'L']), 'F'));
+      expect(kq2[0].lech).toBe(0);
+      expect(kq2.filter((k) => k.lech === 0).map((k) => k.kq.c.id)).toContain(f.c.id);
+    }
+    expect(CASE.oll.length).toBe(57);
+  });
+});
