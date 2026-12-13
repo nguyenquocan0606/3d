@@ -91,6 +91,7 @@ export function QuetHoc({ loai, onRa }: { loai: Loai; onRa: (kq: KetQua) => void
       {buoc ? (
         <CameraQuet
           bang={bang}
+          onDoiBang={setBang}
           onChup={daChup}
           tamHopLe={tamOk}
           khoaBuoc={buoc}

@@ -156,6 +156,7 @@ export function GiaiCuc() {
           mat ? (
             <CameraQuet
               bang={bang}
+              onDoiBang={setBang}
               onChup={daChup}
               tamHopLe={tamOk}
               khoaBuoc={mat}

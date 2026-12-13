@@ -41,7 +41,41 @@ const MAU_MAC_DINH: Record<Mat, RGB> = {
 };
 
 export type BangMau = Record<Mat, RGB>;
-export const bangMauMoi = (): BangMau => ({ ...MAU_MAC_DINH });
+
+const KHOA_CAN = 'rubik.canMau';
+const laRgb = (v: unknown): v is RGB => Array.isArray(v) && v.length === 3 && v.every((x) => typeof x === 'number' && x >= 0 && x <= 255);
+
+/** Bảng màu đã cân (lưu trong máy), không có thì null. */
+export function docBangMau(): BangMau | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(KHOA_CAN) ?? 'null') as Record<string, unknown> | null;
+    if (v && MAT.every((m) => laRgb(v[m]))) return v as BangMau;
+  } catch {
+    /* chưa cân / trình duyệt chặn lưu */
+  }
+  return null;
+}
+export function luuBangMau(b: BangMau) {
+  try {
+    localStorage.setItem(KHOA_CAN, JSON.stringify(b));
+  } catch {
+    /* bỏ qua */
+  }
+}
+export function xoaBangMau() {
+  try {
+    localStorage.removeItem(KHOA_CAN);
+  } catch {
+    /* bỏ qua */
+  }
+}
+
+/** Bảng màu bắt đầu một phiên quét: bảng đã cân nếu có, không thì màu mặc định. */
+export const bangMauMoi = (): BangMau => docBangMau() ?? { ...MAU_MAC_DINH };
+export const bangMacDinh = (): BangMau => ({ ...MAU_MAC_DINH });
+
+/** Thứ tự cân màu: trắng trước (dễ nhất), rồi các màu có sắc. */
+export const THU_TU_CAN: Mat[] = ['D', 'U', 'F', 'B', 'R', 'L'];
 
 /**
  * Ghi nhận màu thật của một màu (vd tâm vừa chụp) — trộn với giá trị cũ để không nhảy quá gắt. Chỉ học khi ô
@@ -89,10 +123,33 @@ export function khoangCachSac(a: RGB, b: RGB): number {
   return khoangCach(a, b) * 0.5 + Math.abs(sa - sb) * 160;
 }
 
+/**
+ * Ngưỡng bão hoà tách trắng / có sắc, tính theo bảng màu: trắng đã cân hơi ngả màu (đèn vàng) hoặc có màu nhạt
+ * (xanh dương dưới đèn) thì ngưỡng dịch theo. Bảng mặc định cho ra `S_TRANG`.
+ */
+export function nguongTrang(bang: BangMau): number {
+  const sTrang = hsv(bang.D)[1];
+  const sMin = Math.min(...(['U', 'F', 'B', 'R', 'L'] as Mat[]).map((m) => hsv(bang[m])[1]));
+  return Math.max(0.12, Math.min(S_TRANG, sTrang + (sMin - sTrang) * 0.4));
+}
+
+/** Bảng màu vừa cân có dùng được không: 5 màu có sắc phải khác sắc độ rõ, trắng phải nhạt hơn hẳn. */
+export function kiemTraCanMau(bang: BangMau): string | null {
+  const SAC: Mat[] = ['U', 'F', 'B', 'R', 'L'];
+  const TEN: Record<Mat, string> = { U: 'vàng', D: 'trắng', F: 'xanh lá', B: 'xanh dương', R: 'cam', L: 'đỏ' };
+  for (const m of SAC) if (hsv(bang[m])[1] < hsv(bang.D)[1] + 0.12) return `Ô ${TEN[m]} nhạt gần như ô trắng — thêm sáng (bật đèn) rồi cân lại.`;
+  for (let i = 0; i < SAC.length; i++)
+    for (let j = i + 1; j < SAC.length; j++)
+      if (lechHue(hsv(bang[SAC[i]])[0], hsv(bang[SAC[j]])[0]) < 6)
+        return `Màu ${TEN[SAC[i]]} và ${TEN[SAC[j]]} đọc ra gần như nhau — kiểm tra đúng ô rồi cân lại.`;
+  return null;
+}
+
 export function phanLoai(rgb: RGB, bang: BangMau): { m: Mat; tinCay: number } {
   const [, s, v] = hsv(rgb);
+  const nguong = nguongTrang(bang);
   // Trắng: gần như không có sắc (đèn vàng làm trắng hơi ngả vàng nhưng vẫn nhạt sắc).
-  if (s < S_TRANG && v > 0.3) return { m: 'D', tinCay: Math.min(1, (S_TRANG - s) / S_TRANG + 0.3) };
+  if (s < nguong && v > 0.3) return { m: 'D', tinCay: Math.min(1, (nguong - s) / nguong + 0.3) };
   const ds = (['U', 'F', 'B', 'R', 'L'] as Mat[]).map((m) => ({ m, d: khoangCachSac(rgb, bang[m]) })).sort((a, b) => a.d - b.d);
   const tinCay = Math.max(0, Math.min(1, 1 - ds[0].d / (ds[1].d || 1)));
   return { m: ds[0].m, tinCay };

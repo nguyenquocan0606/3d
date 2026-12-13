@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Camera, CameraOff, Zap, ZapOff } from 'lucide-react';
+import { Camera, CameraOff, Flashlight, FlashlightOff, Palette, RotateCcw, Zap, ZapOff } from 'lucide-react';
 import { MAU, type Mat, TEN_MAU } from './cube';
-import { type BangMau, type Luoi, type RGB, phanLoai } from './quet';
+import { type BangMau, type Luoi, type RGB, THU_TU_CAN, bangMacDinh, docBangMau, kiemTraCanMau, luuBangMau, phanLoai, xoaBangMau } from './quet';
 
 export type KetQuaChup = { luoi: Luoi; rgb: RGB[][] };
 
@@ -104,8 +104,11 @@ export function CameraQuet({
   tamHopLe,
   goiY,
   khoaBuoc,
+  onDoiBang,
 }: {
   bang: BangMau;
+  /** Có thì hiện nút "Cân màu": cân xong / đặt lại thì gọi với bảng mới (đã lưu vào máy). */
+  onDoiBang?: (b: BangMau) => void;
   onChup: (k: KetQuaChup) => void;
   /** Tâm nào được tự chụp (mặc định: mọi màu). Bấm tay thì không kiểm. */
   tamHopLe?: (m: Mat) => boolean;
@@ -126,6 +129,77 @@ export function CameraQuet({
     thamSo.current = { bang, onChup, tamHopLe, tuDong };
   }, [bang, onChup, tamHopLe, tuDong]);
   const tuDongRef = useRef({ truoc: '', dem: 0, chan: '', chanDen: 0 });
+  // Đèn flash (torch) của camera sau — chỉ có khi trình duyệt / máy hỗ trợ.
+  const trackRef = useRef<MediaStreamTrack | null>(null);
+  const [coDen, setCoDen] = useState(false);
+  const [den, setDen] = useState(false);
+  const [baoDen, setBaoDen] = useState('');
+  // Cân màu: bước đang cân (chỉ số trong THU_TU_CAN), màu đã lấy, vài lần đọc ô giữa gần nhất để lấy trung bình.
+  const [can, setCan] = useState<number | null>(null);
+  const [canDuoc, setCanDuoc] = useState<Partial<BangMau>>({});
+  const [baoCan, setBaoCan] = useState('');
+  const [daCan, setDaCan] = useState(false);
+  const canRef = useRef(false);
+  const tamGanDay = useRef<RGB[]>([]);
+  useEffect(() => {
+    canRef.current = can != null;
+  }, [can]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDaCan(!!docBangMau());
+  }, []);
+
+  const batDen = async (bat: boolean) => {
+    const t = trackRef.current;
+    if (!t) return;
+    try {
+      await t.applyConstraints({ advanced: [{ torch: bat } as MediaTrackConstraintSet] });
+      setDen(bat);
+      setBaoDen('');
+    } catch {
+      setBaoDen('Máy / trình duyệt này không cho trang bật đèn camera.');
+    }
+  };
+
+  const batDauCan = () => {
+    setCan(0);
+    setCanDuoc({});
+    setBaoCan('');
+    tamGanDay.current = [];
+  };
+
+  const luuMauCan = () => {
+    if (can == null) return;
+    const ds = tamGanDay.current;
+    if (!ds.length) return;
+    const tb = [0, 1, 2].map((i) => Math.round(ds.reduce((t, c) => t + c[i], 0) / ds.length)) as RGB;
+    const m = THU_TU_CAN[can];
+    const moi = { ...canDuoc, [m]: tb };
+    setCanDuoc(moi);
+    tamGanDay.current = [];
+    try {
+      navigator.vibrate?.(30);
+    } catch {
+      /* bỏ qua */
+    }
+    if (can + 1 < THU_TU_CAN.length) {
+      setCan(can + 1);
+      return;
+    }
+    const bangMoi = moi as BangMau;
+    const loiCan = kiemTraCanMau(bangMoi);
+    if (loiCan) {
+      setBaoCan(loiCan);
+      setCan(0);
+      setCanDuoc({});
+      return;
+    }
+    luuBangMau(bangMoi);
+    setDaCan(true);
+    setCan(null);
+    setBaoCan('Đã cân màu và lưu vào máy — các lần quét sau dùng màu này.');
+    onDoiBang?.(bangMoi);
+  };
 
   useEffect(() => {
     tuDongRef.current = { truoc: '', dem: 0, chan: '', chanDen: 0 };
@@ -180,12 +254,25 @@ export function CameraQuet({
       if (!v) return;
       v.srcObject = luong;
       await v.play().catch(() => undefined);
+      const track = luong.getVideoTracks()[0] ?? null;
+      trackRef.current = track;
+      try {
+        const kn = track?.getCapabilities?.() as (MediaTrackCapabilities & { torch?: boolean }) | undefined;
+        setCoDen(!!kn?.torch);
+      } catch {
+        setCoDen(false);
+      }
       hen = setInterval(() => {
         if (!ctx || !videoRef.current) return;
         const d = docKhung(videoRef.current, ctx, thamSo.current.bang);
         if (!d) return;
         docRef.current = d;
         setDoc(d);
+        if (canRef.current) {
+          tamGanDay.current = [...tamGanDay.current.slice(-5), d.rgb[1][1]];
+          setTienDo(0);
+          return;
+        }
         const td = tuDongRef.current;
         const ky = chuKy(d.luoi);
         const { tuDong: bat, tamHopLe: hop } = thamSo.current;
@@ -231,7 +318,10 @@ export function CameraQuet({
             >
               {[0, 1, 2].flatMap((h) =>
                 [0, 1, 2].map((c) => (
-                  <div key={`${h}${c}`} className="flex items-center justify-center rounded-lg ring-1 ring-white/40">
+                  <div
+                    key={`${h}${c}`}
+                    className={`flex items-center justify-center rounded-lg ${can != null && h === 1 && c === 1 ? 'ring-4 ring-amber-300' : 'ring-1 ring-white/40'}`}
+                  >
                     {doc && (
                       <span
                         className="size-[34%] rounded-full shadow ring-2 ring-black/50"
@@ -242,7 +332,27 @@ export function CameraQuet({
                 )),
               )}
             </div>
-            {goiY && <div className="absolute inset-x-2 top-2 rounded-xl bg-black/65 px-3 py-1.5 text-center text-xs font-medium text-white">{goiY}</div>}
+            {can != null ? (
+              <div className="absolute inset-x-2 top-2 rounded-xl bg-black/75 px-3 py-1.5 text-center text-xs font-medium text-white">
+                <b className="text-amber-300">Cân màu {can + 1}/6:</b> đưa ô <b>{TEN_MAU[THU_TU_CAN[can]].toUpperCase()}</b> vào{' '}
+                <b>ô giữa</b> khung (dùng ô tâm của mặt đó) rồi bấm “Lưu màu”
+              </div>
+            ) : (
+              goiY && <div className="absolute inset-x-2 top-2 rounded-xl bg-black/65 px-3 py-1.5 text-center text-xs font-medium text-white">{goiY}</div>
+            )}
+            {coDen && (
+              <button
+                type="button"
+                onClick={() => void batDen(!den)}
+                className={`absolute bottom-2 right-2 flex size-10 items-center justify-center rounded-full ring-1 transition ${
+                  den ? 'bg-amber-300 text-slate-900 ring-amber-200' : 'bg-black/60 text-white ring-white/30'
+                }`}
+                title={den ? 'Tắt đèn' : 'Bật đèn'}
+                aria-label={den ? 'Tắt đèn' : 'Bật đèn'}
+              >
+                {den ? <Flashlight size={18} /> : <FlashlightOff size={18} />}
+              </button>
+            )}
             {tienDo > 0 && (
               <div className="absolute inset-x-[16%] bottom-[9%] h-1.5 overflow-hidden rounded-full bg-white/20">
                 <div className="h-full bg-fuchsia-400 transition-[width] duration-100" style={{ width: `${tienDo * 100}%` }} />
@@ -252,7 +362,39 @@ export function CameraQuet({
           </>
         )}
       </div>
-      {!loi && (
+      {!loi && can != null && (
+        <div className="flex w-full max-w-[340px] items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setCan(null);
+              setBaoCan('');
+            }}
+            className="rounded-xl bg-white/5 px-3 py-2 text-xs font-semibold text-slate-300 ring-1 ring-white/10 hover:bg-white/10"
+          >
+            Huỷ
+          </button>
+          <div className="flex min-w-0 flex-1 justify-center gap-1">
+            {THU_TU_CAN.map((m, i) => (
+              <span
+                key={m}
+                className={`size-5 rounded-md ring-2 ${i === can ? 'ring-amber-300' : 'ring-transparent'}`}
+                style={{ background: canDuoc[m] ? `rgb(${canDuoc[m]!.join(',')})` : MAU[m], opacity: canDuoc[m] || i === can ? 1 : 0.3 }}
+                title={TEN_MAU[m]}
+              />
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={luuMauCan}
+            disabled={!doc}
+            className="flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-sm font-bold text-slate-900 hover:bg-amber-300 disabled:opacity-40"
+          >
+            <Palette size={16} /> Lưu màu
+          </button>
+        </div>
+      )}
+      {!loi && can == null && (
         <div className="flex w-full max-w-[340px] items-center gap-2">
           <button
             type="button"
@@ -275,6 +417,34 @@ export function CameraQuet({
           </button>
         </div>
       )}
+      {!loi && can == null && onDoiBang && (
+        <div className="flex w-full max-w-[340px] flex-wrap items-center gap-2 text-xs">
+          <button
+            type="button"
+            onClick={batDauCan}
+            className="flex items-center gap-1.5 rounded-xl bg-amber-400/15 px-3 py-1.5 font-semibold text-amber-200 ring-1 ring-amber-300/30 hover:bg-amber-400/25"
+            title="Cho máy học màu thật của cục bạn (nên làm khi đọc sai màu)"
+          >
+            <Palette size={14} /> {daCan ? 'Cân màu lại' : 'Cân màu'}
+          </button>
+          {daCan && (
+            <button
+              type="button"
+              onClick={() => {
+                xoaBangMau();
+                setDaCan(false);
+                setBaoCan('Đã về màu mặc định.');
+                onDoiBang(bangMacDinh());
+              }}
+              className="flex items-center gap-1 rounded-xl px-2 py-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+            >
+              <RotateCcw size={13} /> Màu mặc định
+            </button>
+          )}
+          {!coDen && doc && <span className="text-slate-500">Máy này không bật được đèn trong trang.</span>}
+        </div>
+      )}
+      {(baoCan || baoDen) && <div className="w-full max-w-[340px] text-xs text-amber-200">{baoCan || baoDen}</div>}
     </div>
   );
 }

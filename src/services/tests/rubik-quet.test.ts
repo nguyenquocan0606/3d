@@ -110,3 +110,20 @@ describe('màu camera thật (cục không dán sticker, màu neon — ảnh iPh
     for (const [rgb, m] of mau) expect(phanLoai(rgb, sau).m).toBe(m);
   });
 });
+
+describe('cân màu', () => {
+  it('bảng cân từ cục neon hợp lệ, đọc đúng; bảng lỗi bị bắt', async () => {
+    const { kiemTraCanMau, phanLoai, nguongTrang } = await import('@/components/Rubik/quet');
+    const can = { D: [200, 196, 180], U: [215, 224, 8], F: [90, 200, 48], B: [75, 110, 148], R: [230, 85, 12], L: [190, 38, 28] } as Record<Mat, RGB>;
+    expect(kiemTraCanMau(can)).toBeNull();
+    expect(nguongTrang(can)).toBeGreaterThan(0.1);
+    expect(phanLoai([205, 200, 185], can).m).toBe('D');
+    expect(phanLoai([80, 112, 150], can).m).toBe('B');
+    expect(phanLoai([222, 82, 10], can).m).toBe('R');
+    expect(phanLoai([186, 36, 30], can).m).toBe('L');
+    // Lưu nhầm: ô "cam" thực ra là ô đỏ.
+    expect(kiemTraCanMau({ ...can, R: [188, 37, 29] })).toMatch(/gần như nhau/);
+    // Ô "xanh dương" chụp quá tối/nhạt như trắng.
+    expect(kiemTraCanMau({ ...can, B: [190, 192, 196] })).toMatch(/nhạt/);
+  });
+});
