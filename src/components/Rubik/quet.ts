@@ -32,19 +32,24 @@ function khoangCach(a: RGB, b: RGB): number {
 
 /** Màu ô điển hình qua camera điện thoại — được thay dần bằng màu tâm thật sau mỗi lần chụp. */
 const MAU_MAC_DINH: Record<Mat, RGB> = {
-  U: [215, 205, 45],
+  U: [220, 215, 30],
   D: [225, 228, 230],
-  F: [35, 160, 85],
-  B: [25, 85, 195],
-  R: [245, 120, 35],
-  L: [195, 30, 45],
+  F: [40, 190, 70],
+  B: [30, 90, 200],
+  R: [245, 110, 20],
+  L: [200, 25, 40],
 };
 
 export type BangMau = Record<Mat, RGB>;
 export const bangMauMoi = (): BangMau => ({ ...MAU_MAC_DINH });
 
-/** Ghi nhận màu thật của một màu (vd tâm vừa chụp) — trộn với giá trị cũ để không nhảy quá gắt. */
+/**
+ * Ghi nhận màu thật của một màu (vd tâm vừa chụp) — trộn với giá trị cũ để không nhảy quá gắt. Chỉ học khi ô
+ * đó đọc ra đúng màu `m`: chụp nhầm mặt (vd bấm tay lúc tâm là xanh dương mà đang chờ vàng) thì bỏ qua, không
+ * làm hỏng bảng màu cho các lần đọc sau.
+ */
 export function hocMau(bang: BangMau, m: Mat, rgb: RGB, ty = 0.7): BangMau {
+  if (phanLoai(rgb, bang).m !== m) return bang;
   const cu = bang[m];
   return { ...bang, [m]: cu.map((v, i) => Math.round(v * (1 - ty) + rgb[i] * ty)) as RGB };
 }
@@ -65,11 +70,30 @@ function hsv([r, g, b]: RGB): [number, number, number] {
 }
 
 /** Phân loại một ô. `tinCay` 0..1 (1 = chắc chắn). */
+const lechHue = (a: number, b: number) => {
+  const d = Math.abs(a - b) % 360;
+  return d > 180 ? 360 - d : d;
+};
+/** Dưới ngưỡng bão hoà này coi là ô trắng (không có sắc). */
+const S_TRANG = 0.28;
+
+/**
+ * Khoảng cách màu cho ô Rubik: hai màu đều có sắc thì so chủ yếu theo sắc độ (hue) — ổn định khi sáng/tối thay đổi
+ * và tách được màu neon (vàng chanh ~62°, xanh lá chanh ~100°, cam ~20°, đỏ ~3°). Có màu nhạt sắc (trắng) thì so Lab
+ * kèm độ bão hoà.
+ */
+export function khoangCachSac(a: RGB, b: RGB): number {
+  const [ha, sa] = hsv(a);
+  const [hb, sb] = hsv(b);
+  if (sa >= S_TRANG && sb >= S_TRANG) return lechHue(ha, hb) + khoangCach(a, b) * 0.08;
+  return khoangCach(a, b) * 0.5 + Math.abs(sa - sb) * 160;
+}
+
 export function phanLoai(rgb: RGB, bang: BangMau): { m: Mat; tinCay: number } {
   const [, s, v] = hsv(rgb);
-  // Trắng: gần như không có sắc. Bắt riêng vì dưới đèn vàng, trắng dễ bị kéo sang vàng nhạt.
-  if (s < 0.18 && v > 0.35) return { m: 'D', tinCay: 0.9 };
-  const ds = MAT.map((m) => ({ m, d: khoangCach(rgb, bang[m]) })).sort((a, b) => a.d - b.d);
+  // Trắng: gần như không có sắc (đèn vàng làm trắng hơi ngả vàng nhưng vẫn nhạt sắc).
+  if (s < S_TRANG && v > 0.3) return { m: 'D', tinCay: Math.min(1, (S_TRANG - s) / S_TRANG + 0.3) };
+  const ds = (['U', 'F', 'B', 'R', 'L'] as Mat[]).map((m) => ({ m, d: khoangCachSac(rgb, bang[m]) })).sort((a, b) => a.d - b.d);
   const tinCay = Math.max(0, Math.min(1, 1 - ds[0].d / (ds[1].d || 1)));
   return { m: ds[0].m, tinCay };
 }
@@ -90,11 +114,8 @@ export function ganMauTheoTam(raw: Record<Mat, RGB[][]>): Record<Mat, Luoi> {
           ra[mat][h][c] = mat;
           continue;
         }
-        const [, s, v] = hsv(raw[mat][h][c]);
         for (const m of MAT) {
-          let d = khoangCach(raw[mat][h][c], tam[m]);
-          // Ô rất nhạt sắc gần như chắc là trắng.
-          if (m === 'D' && s < 0.18 && v > 0.35) d *= 0.5;
+          const d = khoangCachSac(raw[mat][h][c], tam[m]);
           cap.push({ mat, h, c, m, d });
         }
       }

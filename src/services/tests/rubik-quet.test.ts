@@ -88,3 +88,25 @@ describe('nhận diện từ ảnh chụp', () => {
     expect(CASE.oll.length).toBe(57);
   });
 });
+
+describe('màu camera thật (cục không dán sticker, màu neon — ảnh iPhone 13/12)', () => {
+  it('phân loại đúng với bảng màu mặc định', async () => {
+    const { bangMauMoi, phanLoai, hocMau } = await import('@/components/Rubik/quet');
+    const mau: [RGB, Mat][] = [
+      [[233, 87, 14], 'R'], [[226, 78, 11], 'R'], [[221, 79, 10], 'R'],
+      [[203, 222, 7], 'U'], [[159, 171, 14], 'U'], [[221, 226, 7], 'U'],
+      [[88, 203, 48], 'F'], [[83, 175, 37], 'F'], [[97, 195, 52], 'F'],
+      [[75, 110, 148], 'B'],
+      [[195, 38, 26], 'L'], [[194, 51, 35], 'L'], [[182, 29, 28], 'L'],
+      [[215, 212, 200], 'D'], [[170, 172, 168], 'D'],
+    ];
+    // Cục sticker màu chuẩn (bộ màu của bài test camera giả).
+    mau.push([[225, 200, 40], 'U'], [[220, 222, 215], 'D'], [[30, 150, 70], 'F'], [[20, 80, 180], 'B'], [[240, 110, 30], 'R'], [[185, 25, 35], 'L']);
+    const bang = bangMauMoi();
+    for (const [rgb, m] of mau) expect(phanLoai(rgb, bang).m, rgb.join(',')).toBe(m);
+    // Chụp nhầm tâm xanh dương lúc đang chờ vàng: không được học xanh dương làm "vàng".
+    const sau = hocMau(bang, 'U', [75, 110, 148]);
+    expect(sau).toEqual(bang);
+    for (const [rgb, m] of mau) expect(phanLoai(rgb, sau).m).toBe(m);
+  });
+});
