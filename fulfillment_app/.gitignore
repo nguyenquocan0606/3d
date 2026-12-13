@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# ios/ không commit: GitHub Action sinh bằng `flutter create` rồi chạy tool/patch_platforms.py (giống mobile/).
+/ios/

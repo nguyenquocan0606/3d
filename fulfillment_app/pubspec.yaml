@@ -1,7 +1,7 @@
 name: manage3d_fulfillment
 description: App Fulfillment nội bộ (máy PDA) cho Custom Box — không cần đăng nhập.
 publish_to: "none"
-version: 1.1.0+2
+version: 1.1.1+3
 
 environment:
   sdk: ">=3.6.0 <4.0.0"

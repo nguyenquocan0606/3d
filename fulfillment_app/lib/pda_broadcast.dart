@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:manage3d/core/scan/pda_scan.dart';
@@ -10,6 +11,8 @@ class PdaBroadcast {
   static StreamSubscription<dynamic>? _sub;
 
   static void batDau() {
+    // Broadcast intent chỉ có trên Android (máy PDA). iPhone chỉ quét bằng camera / máy quét bluetooth kiểu bàn phím.
+    if (!Platform.isAndroid) return;
     _sub ??= _kenh.receiveBroadcastStream().listen(
       (ma) {
         if (ma is String) guiMaPdaTuNgoai(ma);

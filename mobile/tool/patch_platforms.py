@@ -25,6 +25,9 @@ Chạy lại nhiều lần được (idempotent).
 from __future__ import annotations
 
 import re
+import shutil
+import struct
+import subprocess
 import sys
 from pathlib import Path
 
@@ -431,17 +434,57 @@ def remove_template_widget_test() -> None:
     ok("test/widget_test.dart: đã xóa file mẫu của flutter create")
 
 
+# ── Icon app ──────────────────────────────────────────────────────────────────
+# Nguồn icon nằm ở tool/icon/ (android/ và ios/ không commit nên `flutter create` luôn sinh icon Flutter mặc
+# định — phải chép đè sau mỗi lần sinh). Vẽ lại icon: script SVG → PNG trong lịch sử commit "Icon app".
+
+ICON_DIR = ROOT / "tool/icon"
+
+
+def patch_android_icon() -> None:
+    res = ROOT / "android/app/src/main/res"
+    nguon = ICON_DIR / "android"
+    if not res.exists() or not nguon.exists():
+        return
+    for thu in nguon.iterdir():
+        if thu.is_dir():
+            shutil.copytree(thu, res / thu.name, dirs_exist_ok=True)
+    ok("icon Android (mipmap + adaptive) đã chép từ tool/icon/android")
+
+
+def _kich_thuoc_png(f: Path) -> tuple[int, int]:
+    with f.open("rb") as h:
+        dau = h.read(24)
+    return struct.unpack(">II", dau[16:24])
+
+
+def patch_ios_icon() -> None:
+    bo = ROOT / "ios/Runner/Assets.xcassets/AppIcon.appiconset"
+    nguon = ICON_DIR / "ios-1024.png"
+    if not bo.exists() or not nguon.exists():
+        return
+    if shutil.which("sips") is None:
+        ok("icon iOS: không có `sips` (chỉ có trên macOS) — bỏ qua, CI macOS sẽ chép")
+        return
+    for f in bo.glob("*.png"):
+        w, h = _kich_thuoc_png(f)
+        subprocess.run(["sips", "-z", str(h), str(w), str(nguon), "--out", str(f)], check=True, capture_output=True)
+    ok("icon iOS: đã thay mọi ảnh trong AppIcon.appiconset từ tool/icon/ios-1024.png")
+
+
 def main() -> None:
     print("Android:")
     patch_android_gradle()
     patch_android_manifest()
     patch_android_desugaring()
     patch_android_google_services()
+    patch_android_icon()
     print("iOS:")
     patch_ios_plist()
     target = ios_deployment_target()
     patch_ios_podfile(target)
     patch_ios_project(target)
+    patch_ios_icon()
     print("Dọn dẹp:")
     remove_template_widget_test()
 
