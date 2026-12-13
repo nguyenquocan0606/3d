@@ -1,6 +1,10 @@
 name: Rubik app
 
-# Build app Android "Rubik" (rubik_app/) — vỏ WebView mở trang /rubik, APK tải ở mục Artifacts của lần chạy.
+# Build app "Rubik" (rubik_app/) — vỏ WebView mở trang /rubik. Tải file ở mục Artifacts của lần chạy:
+#   rubik-ipa  — iPhone: IPA CHƯA KÝ, cài bằng Sideloadly / AltStore (công cụ tự ký bằng Apple ID của bạn).
+#   rubik-apk  — Android.
+#
+# Hai job chạy độc lập: job này đỏ không chặn job kia.
 #
 # Ký APK (tuỳ chọn, nên có để cài đè bản mới lên bản cũ): thêm 4 secret
 #   RUBIK_KEYSTORE_BASE64  — file .jks mã hoá base64 (`base64 -w0 rubik.jks`)
@@ -79,3 +83,45 @@ jobs:
         if: ${{ always() }}
         working-directory: ${{ env.APP_DIR }}/android
         run: rm -f app/rubik.jks key.properties
+
+  ios:
+    name: Build iOS IPA
+    # iOS bắt buộc build trên macOS.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.1'
+          channel: stable
+          cache: true
+
+      - name: Tải dependencies
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter pub get
+
+      - name: CocoaPods
+        working-directory: ${{ env.APP_DIR }}/ios
+        run: pod install --repo-update
+
+      - name: Build (không ký)
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter build ios --release --no-codesign --build-number=${{ github.run_number }}
+
+      - name: Đóng gói IPA
+        working-directory: ${{ env.APP_DIR }}
+        # IPA = file zip chứa Payload/Runner.app. Bản chưa ký: Sideloadly/AltStore ký lại khi cài.
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa
+          zip -qry rubik-unsigned.ipa Payload
+          rm -rf Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rubik-ipa
+          path: ${{ env.APP_DIR }}/build/ipa/rubik-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30

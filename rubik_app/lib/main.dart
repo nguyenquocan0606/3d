@@ -1,8 +1,11 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
+import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
 /// Trang học / giải Rubik trên web. App chỉ là vỏ: mọi tính năng (camera nhận diện, lời giải, khối 3D)
 /// nằm ở trang `/rubik` nên sửa web là app có luôn. Đổi địa chỉ khi build: `--dart-define=RUBIK_URL=...`.
@@ -56,7 +59,14 @@ class _ManWebState extends State<ManWeb> {
   @override
   void initState() {
     super.initState();
-    _web = WebViewController(onPermissionRequest: _xinQuyen)
+    // iOS: video camera phải phát ngay trong trang (không bật toàn màn hình), không cần chạm.
+    final thamSo = WebViewPlatform.instance is WebKitWebViewPlatform
+        ? WebKitWebViewControllerCreationParams(
+            allowsInlineMediaPlayback: true,
+            mediaTypesRequiringUserAction: const <PlaybackMediaTypes>{},
+          )
+        : const PlatformWebViewControllerCreationParams();
+    _web = WebViewController.fromPlatformCreationParams(thamSo, onPermissionRequest: _xinQuyen)
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(kNen)
       ..setNavigationDelegate(NavigationDelegate(
@@ -72,8 +82,9 @@ class _ManWebState extends State<ManWeb> {
       nen.setMediaPlaybackRequiresUserGesture(false);
     }
     _web.loadRequest(Uri.parse(kDiaChi));
-    // Xin quyền camera sớm để lúc trang mở camera không phải hỏi giữa chừng.
-    Permission.camera.request();
+    // Android: xin quyền camera sớm để lúc trang mở camera không phải hỏi giữa chừng.
+    // iOS: WebKit tự hiện hộp hỏi quyền (chữ lấy từ NSCameraUsageDescription trong Info.plist).
+    if (Platform.isAndroid) Permission.camera.request();
   }
 
   /// Trang web xin camera (getUserMedia) → xin quyền Android rồi cho phép.
@@ -81,6 +92,11 @@ class _ManWebState extends State<ManWeb> {
     final canCamera = yeuCau.types.contains(WebViewPermissionResourceType.camera);
     if (!canCamera) {
       await yeuCau.deny();
+      return;
+    }
+    if (!Platform.isAndroid) {
+      // iOS: cho trang dùng camera, hệ điều hành tự hỏi người dùng lần đầu.
+      await yeuCau.grant();
       return;
     }
     final trangThai = await Permission.camera.request();
