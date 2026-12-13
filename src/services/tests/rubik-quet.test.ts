@@ -127,3 +127,16 @@ describe('cân màu', () => {
     expect(kiemTraCanMau({ ...can, B: [190, 192, 196] })).toMatch(/nhạt/);
   });
 });
+
+describe('luyện tập cả cục', () => {
+  it('định dạng giờ và trung bình kiểu WCA', async () => {
+    const { dinhDang, trungBinh } = await import('@/components/Rubik/luyen-ca-cuc');
+    expect(dinhDang(12345)).toBe('12.34');
+    expect(dinhDang(83456)).toBe('1:23.45');
+    expect(dinhDang(Infinity)).toBe('DNF');
+    expect(trungBinh([10000, 12000, 11000, 9000, 20000], 5)).toBe(11000);
+    expect(trungBinh([10000, Infinity, 11000, 9000, 12000], 5)).toBe(11000);
+    expect(trungBinh([10000, Infinity, Infinity, 9000, 12000], 5)).toBe(Infinity);
+    expect(trungBinh([1, 2, 3], 5)).toBeNull();
+  });
+});

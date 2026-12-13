@@ -8,6 +8,7 @@ import { Khoi3D } from './khoi-3d';
 import { CASE, type CaseDu, type KetQua, type Loai, ketQuaGoc, ngauNhien, timF2L, timOLL, timPLL } from './nhan-dien';
 import { TrinhPhat } from './trinh-phat';
 import { LuyenCucThat } from './luyen-cuc-that';
+import { LuyenCaCuc } from './luyen-ca-cuc';
 import { QuetHoc } from './quet-hoc';
 import { GiaiCuc } from './giai-cuc';
 
@@ -540,12 +541,13 @@ function BoSuuTap({ loai, dangChon, thuoc, onChon }: { loai: Loai; dangChon: str
 /* ---------------- Luyện tập ---------------- */
 
 function TabLuyen(props: { thuoc: Set<string>; datThuoc: (id: string, co: boolean) => void }) {
-  const [cheDo, setCheDo] = useState<'that' | 'man'>('that');
+  const [cheDo, setCheDo] = useState<'ca' | 'that' | 'man'>('ca');
   return (
     <div className="space-y-4">
-      <div className="inline-flex rounded-2xl bg-white/5 p-1 ring-1 ring-white/10">
+      <div className="inline-flex max-w-full overflow-x-auto rounded-2xl bg-white/5 p-1 ring-1 ring-white/10">
         {(
           [
+            ['ca', 'Cả cục (scramble + bấm giờ)'],
             ['that', 'F2L trên cục thật (có chuỗi xáo)'],
             ['man', 'Nhận diện trên màn hình'],
           ] as const
@@ -554,13 +556,13 @@ function TabLuyen(props: { thuoc: Set<string>; datThuoc: (id: string, co: boolea
             key={id}
             type="button"
             onClick={() => setCheDo(id)}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${cheDo === id ? 'bg-white text-slate-900' : 'text-slate-400 hover:text-slate-200'}`}
+            className={`shrink-0 rounded-xl px-4 py-2 text-sm font-semibold transition ${cheDo === id ? 'bg-white text-slate-900' : 'text-slate-400 hover:text-slate-200'}`}
           >
             {ten}
           </button>
         ))}
       </div>
-      {cheDo === 'that' ? <LuyenCucThat {...props} /> : <LuyenTap {...props} />}
+      {cheDo === 'ca' ? <LuyenCaCuc /> : cheDo === 'that' ? <LuyenCucThat {...props} /> : <LuyenTap {...props} />}
     </div>
   );
 }

@@ -50,7 +50,7 @@ const chuoiMat = (s: TrangThai) => (['U', 'R', 'F', 'D', 'L', 'B'] as Mat[]).map
  * Nhờ máy chủ (bộ giải Kociemba) viết lại chuỗi xáo thành ~20 bước trông như xáo thi đấu — cùng tác dụng
  * lên cục nên vẫn ra đúng trường hợp. Lỗi / quá lâu thì dùng nguyên chuỗi cũ.
  */
-async function lamDepXao(xao: string): Promise<string> {
+export async function lamDepXao(xao: string): Promise<string> {
   try {
     const ctl = new AbortController();
     const hen = setTimeout(() => ctl.abort(), 12_000);
