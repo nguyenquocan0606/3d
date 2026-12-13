@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/api/api_client.dart';
+
 import '../../core/theme/app_theme.dart';
 
 /// Khung xem camera trong máy in.
@@ -12,13 +14,16 @@ import '../../core/theme/app_theme.dart';
 /// Cố ý **không tự bật**: mỗi người xem là một kết nối tới máy in, mà firmware giới hạn số client
 /// camera. Bấm mới xem, và rời màn hình là huỷ luôn hẹn giờ.
 class CamMayIn extends StatefulWidget {
-  const CamMayIn({super.key, required this.baseUrl, required this.may, this.tenMay});
+  const CamMayIn({super.key, required this.baseUrl, required this.may, this.tenMay, this.headers});
 
   final String baseUrl;
 
   /// `cloudPrinterId` — khoá để máy chủ tìm ra IP và Access Code của máy in.
   final String? may;
   final String? tenMay;
+
+  /// Xem [authHeadersProvider] — thiếu là route camera trả 401 khi app đi qua domain.
+  final Map<String, String>? headers;
 
   @override
   State<CamMayIn> createState() => _CamMayInState();
@@ -103,6 +108,7 @@ class _CamMayInState extends State<CamMayIn> {
                   )
                 : Image.network(
                     _url,
+                    headers: widget.headers,
                     // Giữ hình cũ trong lúc tải hình mới, nếu không thì cứ 2 giây lại nháy đen một cái.
                     gaplessPlayback: true,
                     fit: BoxFit.cover,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/api/api_client.dart';
 import '../../core/config/app_settings.dart';
 import '../../core/format/formatters.dart';
 import '../../core/theme/app_theme.dart';
@@ -64,6 +65,7 @@ class PrinterDetailScreen extends ConsumerWidget {
             printer: printer,
             live: live,
             baseUrl: ref.watch(appSettingsProvider).baseUrl,
+            headers: ref.watch(authHeadersProvider),
           ),
           if (printer.cloudPrinterId != null) ...[
             const SizedBox(height: 16),
@@ -72,6 +74,7 @@ class PrinterDetailScreen extends ConsumerWidget {
                 baseUrl: ref.watch(appSettingsProvider).baseUrl,
                 may: printer.cloudPrinterId,
                 tenMay: printer.name,
+                headers: ref.watch(authHeadersProvider),
               ),
             ),
           ],
@@ -140,13 +143,16 @@ class PrinterDetailScreen extends ConsumerWidget {
 }
 
 class _StatusCard extends StatelessWidget {
-  const _StatusCard({required this.printer, this.live, required this.baseUrl});
+  const _StatusCard({required this.printer, this.live, required this.baseUrl, this.headers});
 
   final Printer printer;
   final PrinterLiveStatus? live;
 
   /// Cần để ghép URL ảnh preview — backend trả đường dẫn tương đối cho ảnh lấy từ máy in.
   final String baseUrl;
+
+  /// Header xác thực cho ảnh preview (route `/api/*`), xem [authHeadersProvider].
+  final Map<String, String>? headers;
 
   @override
   Widget build(BuildContext context) {
@@ -182,6 +188,7 @@ class _StatusCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
                 child: Image.network(
                   live!.anhDayDu(baseUrl)!,
+                  headers: headers,
                   height: 160,
                   width: double.infinity,
                   fit: BoxFit.cover,

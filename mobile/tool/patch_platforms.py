@@ -11,6 +11,7 @@ Những thứ script này bảo đảm:
   iOS
     - NSCameraUsageDescription (bắt buộc, thiếu là App Store từ chối)
     - NSPhotoLibraryUsageDescription (chọn ảnh sản phẩm cho phiếu báo giá)
+    - NSMicrophoneUsageDescription (quay video đóng hàng có tiếng)
     - NSAppTransportSecurity cho phép gọi http:// tới máy chủ LAN
     - NSLocalNetworkUsageDescription (iOS 14+ hỏi quyền khi truy cập LAN)
     - UIBackgroundModes: remote-notification (nhận push lúc app ở nền)
@@ -84,6 +85,8 @@ def patch_android_manifest() -> None:
     permissions = [
         '<uses-permission android:name="android.permission.INTERNET"/>',
         '<uses-permission android:name="android.permission.CAMERA"/>',
+        # Quay video đóng hàng có tiếng (plugin camera, enableAudio).
+        '<uses-permission android:name="android.permission.RECORD_AUDIO"/>',
         # Android 13+ bắt buộc xin quyền này, thiếu là thông báo im lặng biến mất.
         '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>',
         '<uses-feature android:name="android.hardware.camera" android:required="false"/>',
@@ -247,6 +250,10 @@ IOS_KEYS = {
     # image_picker: chọn ảnh sản phẩm gắn vào hạng mục báo giá. Thiếu key là app văng khi mở thư viện ảnh.
     "NSPhotoLibraryUsageDescription": """	<key>NSPhotoLibraryUsageDescription</key>
 	<string>App lấy ảnh sản phẩm trong thư viện để gắn vào phiếu báo giá gửi khách.</string>
+""",
+    # Quay video đóng hàng có tiếng (plugin camera). Thiếu key là app văng khi bắt đầu quay.
+    "NSMicrophoneUsageDescription": """	<key>NSMicrophoneUsageDescription</key>
+	<string>App ghi tiếng khi quay video đóng hàng làm bằng chứng gửi khách.</string>
 """,
     "NSLocalNetworkUsageDescription": """	<key>NSLocalNetworkUsageDescription</key>
 	<string>App kết nối tới máy chủ 3D Manage và trạm cân trong mạng nội bộ của xưởng.</string>
