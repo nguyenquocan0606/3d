@@ -101,10 +101,8 @@ jobs:
         working-directory: ${{ env.APP_DIR }}
         run: flutter pub get
 
-      - name: CocoaPods
-        working-directory: ${{ env.APP_DIR }}/ios
-        run: pod install --repo-update
-
+      # Không chạy `pod install` riêng: Podfile chưa có trong repo (flutter create trên Linux không sinh),
+      # `flutter build ios` tự tạo Podfile và cài pod.
       - name: Build (không ký)
         working-directory: ${{ env.APP_DIR }}
         run: flutter build ios --release --no-codesign --build-number=${{ github.run_number }}
